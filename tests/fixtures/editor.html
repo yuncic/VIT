@@ -2,11 +2,13 @@
 <html lang="ko">
 <head><meta charset="utf-8"><style>
   [hidden]{display:none!important}
-  body{margin:0}
+  body{margin:0;min-height:1600px}
   #kakaoHead{position:fixed;top:0;width:100%;height:72px}
   #fixture-profile{position:absolute;top:18px;right:24px;width:36px;height:36px;display:block;background:#eee;border-radius:50%}
   #editorContainer{position:absolute;top:72px;width:100%;height:calc(100vh - 138px)}
   .markdown-editor{width:100%}
+  .btn-category{position:absolute;top:40px;left:6px}
+  #fixture-category-layer{position:absolute;top:32px;left:0;width:170px;height:120px;background:#fff;border:1px solid #ddd}
   .post-title,.editor_tag{margin:20px 50px}
   .mce-top-part{position:fixed;top:0;left:50%;height:72px;transform:translateX(-50%)}
   .CodeMirror{height:28px}
@@ -18,8 +20,8 @@
 </style></head>
 <body>
   <div id="kakaoHead">티스토리<a id="fixture-profile" href="/manage" aria-label="프로필">나</a></div>
-  <main id="editorContainer"><div class="markdown-editor">
-    <div class="btn-category"><button>카테고리</button></div>
+  <main id="editorContainer"><div class="kakao-editor">
+    <div class="btn-category"><button id="fixture-category-toggle">카테고리</button><div id="fixture-category-layer" hidden>카테고리 레이어</div></div>
     <div class="post-title"><textarea id="post-title-inp" placeholder="제목을 입력하세요" style="height: 40px !important;"></textarea></div>
     <div id="kakao-editor-container">
       <div class="mce-top-part"><div id="editor-mode-layer-btn">
@@ -46,17 +48,22 @@
   </div></main>
   <div class="content-aside"><div class="wrap_btn_edit"><button id="preview-btn">미리보기</button></div><div class="wrap_btn"><span class="btn btn-draft"><div style="display:flex;justify-content:center"><a href="#" role="button" class="action">임시저장</a><a href="#" role="button" class="count" aria-label="임시저장 개수 0개">0</a></div></span><button id="publish-layer-btn" class="btn btn-default">완료</button></div></div>
   <script>
+    const editorRoot = document.querySelector('#editorContainer > div');
     const basic = document.getElementById('kakao-editor-container');
     const markdown = document.getElementById('markdown-editor-container');
     const basicLayer = document.getElementById('basic-layer');
     const markdownLayer = document.getElementById('markdown-layer');
     const listeners = new Set();
+    document.getElementById('fixture-category-toggle').onclick = () => {
+      document.getElementById('fixture-category-layer').hidden = !document.getElementById('fixture-category-layer').hidden;
+    };
     let value = '# 안녕';
     document.getElementById('editor-mode-layer-btn-open').onclick = () => {
       basicLayer.hidden = false;
     };
     document.getElementById('editor-mode-markdown').onclick = () => {
       basicLayer.hidden = true;
+      editorRoot.className = 'markdown-editor';
       basic.hidden = true;
       markdown.hidden = false;
     };
@@ -65,6 +72,7 @@
     };
     document.getElementById('editor-mode-kakao-tistory').onclick = () => {
       markdownLayer.hidden = true;
+      editorRoot.className = 'kakao-editor';
       markdown.hidden = true;
       basic.hidden = false;
     };

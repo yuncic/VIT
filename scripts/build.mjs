@@ -38,6 +38,7 @@ await Promise.all([
   build({entryPoints:['src/image-transfer.ts'],bundle:true,format:'esm',platform:'node',outfile:'.test-output/image-transfer.mjs'}),
   build({entryPoints:['src/image-drop.ts'],bundle:true,format:'esm',platform:'node',outfile:'.test-output/image-drop.mjs'}),
   build({entryPoints:['src/scroll-sync.ts'],bundle:true,format:'esm',platform:'node',outfile:'.test-output/scroll-sync.mjs'}),
+  build({entryPoints:['src/quote-publication.ts'],bundle:true,format:'esm',platform:'node',outfile:'.test-output/quote-publication.mjs'}),
   copyFile('public/manifest.json', 'dist/manifest.json'),
   cp('public/icons', 'dist/icons', { recursive: true }),
   copyFile('src/content.css', 'dist/content.css'),

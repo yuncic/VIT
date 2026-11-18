@@ -17,6 +17,7 @@ function escapeHtml(text: string): string {
 }
 
 const markdown = new MarkdownIt({
+  breaks: true,
   html: false,
   linkify: true,
   highlight(code, language) {
