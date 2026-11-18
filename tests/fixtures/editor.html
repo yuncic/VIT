@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><style>
+  [hidden]{display:none!important}
+  body{margin:0}
+  #kakaoHead{position:fixed;top:0;width:100%;height:72px}
+  #fixture-profile{position:absolute;top:18px;right:24px;width:36px;height:36px;display:block;background:#eee;border-radius:50%}
+  #editorContainer{position:absolute;top:72px;width:100%;height:calc(100vh - 138px)}
+  .markdown-editor{width:100%}
+  .post-title,.editor_tag{margin:20px 50px}
+  .mce-top-part{position:fixed;top:0;left:50%;height:72px;transform:translateX(-50%)}
+  .CodeMirror{height:28px}
+  .content-aside{position:absolute;bottom:0;width:100%;height:66px;min-width:944px}
+  .content-aside .wrap_btn{position:absolute;right:0;width:280px;padding:13px 54px 0 0;box-sizing:border-box}
+  .content-aside .wrap_btn>.btn{display:inline-block;box-sizing:border-box;width:122px;height:40px;margin:0 4px;border:1px solid #ddd;border-radius:20px;background:white}
+  .content-aside .wrap_btn>.btn-default{width:88px}
+  .content-aside .action,.content-aside .count{display:block;box-sizing:border-box;line-height:38px;padding:0 8px;white-space:nowrap}
+</style></head>
+<body>
+  <div id="kakaoHead">티스토리<a id="fixture-profile" href="/manage" aria-label="프로필">나</a></div>
+  <main id="editorContainer"><div class="markdown-editor">
+    <div class="btn-category"><button>카테고리</button></div>
+    <div class="post-title"><textarea id="post-title-inp" placeholder="제목을 입력하세요" style="height: 40px !important;"></textarea></div>
+    <div id="kakao-editor-container">
+      <div class="mce-top-part"><div id="editor-mode-layer-btn">
+        <button id="editor-mode-layer-btn-open">기본모드</button>
+        <div id="basic-layer" hidden>
+          <button id="editor-mode-kakao">기본모드</button>
+          <button id="editor-mode-markdown">마크다운</button>
+        </div>
+      </div></div>
+      <iframe id="editor-tistory_ifr"></iframe>
+    </div>
+    <div id="markdown-editor-container" hidden>
+      <div class="mce-top-part"><div class="mce-widget mce-btn-has-text">
+          <button type="button"><i class="mce-txt">마크다운</i></button>
+          <div id="markdown-layer" hidden>
+            <div id="editor-mode-kakao-tistory">기본모드</div>
+            <div id="editor-mode-markdown-tistory">마크다운</div>
+          </div>
+        </div>
+        </div>
+      <div class="mce-edit-area"><div class="ReactCodemirror"><div class="CodeMirror cm-s-tistory-markdown"></div></div></div>
+    </div>
+    <div class="editor_tag"><input id="tagText" placeholder="태그입력"></div>
+  </div></main>
+  <div class="content-aside"><div class="wrap_btn_edit"><button id="preview-btn">미리보기</button></div><div class="wrap_btn"><span class="btn btn-draft"><div style="display:flex;justify-content:center"><a href="#" role="button" class="action">임시저장</a><a href="#" role="button" class="count" aria-label="임시저장 개수 0개">0</a></div></span><button id="publish-layer-btn" class="btn btn-default">완료</button></div></div>
+  <script>
+    const basic = document.getElementById('kakao-editor-container');
+    const markdown = document.getElementById('markdown-editor-container');
+    const basicLayer = document.getElementById('basic-layer');
+    const markdownLayer = document.getElementById('markdown-layer');
+    const listeners = new Set();
+    let value = '# 안녕';
+    document.getElementById('editor-mode-layer-btn-open').onclick = () => {
+      basicLayer.hidden = false;
+    };
+    document.getElementById('editor-mode-markdown').onclick = () => {
+      basicLayer.hidden = true;
+      basic.hidden = true;
+      markdown.hidden = false;
+    };
+    markdown.querySelector('.mce-widget > button').onclick = () => {
+      markdownLayer.hidden = false;
+    };
+    document.getElementById('editor-mode-kakao-tistory').onclick = () => {
+      markdownLayer.hidden = true;
+      markdown.hidden = true;
+      basic.hidden = false;
+    };
+    markdown.querySelector('.CodeMirror').CodeMirror = {
+      getValue: () => value,
+      on: (_, listener) => listeners.add(listener),
+      off: (_, listener) => listeners.delete(listener),
+    };
+    window.fakeGet = () => value;
+    window.nativeImageConversions = [];
+    window.tinymce = { editors: [{
+      id: 'editor-tistory',
+      fire(name, event) {
+        if (name !== 'BeforeSetContent' || !/^\[##_(?:Image|ImageGrid|ImageSlide)\|/.test(event.content)) return { ...event };
+        window.nativeImageConversions.push(event.content);
+        return { ...event, content: '<figure><img src="https://draft.tistory.com/fixture-image.png?keep=1&amp;q=2" alt="native image"><figcaption>티스토리 이미지</figcaption></figure>' };
+      },
+    }] };
+    window.fakeSet = (next) => {
+      value = next;
+      for (const listener of listeners) listener();
+    };
+  </script>
+</body>
+</html>

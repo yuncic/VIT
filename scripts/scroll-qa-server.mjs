@@ -1,0 +1,13 @@
+// Local-only test fixture: never touches a Tistory account or autosave endpoint.
+import http from 'node:http';
+import {readFile} from 'node:fs/promises';
+const root=new URL('../',import.meta.url);
+let fixture=await readFile(new URL('tests/fixtures/editor.html',root),'utf8');
+fixture=fixture.replace('<head>','<head><link rel="stylesheet" href="/vendor/codemirror.css"><script src="/vendor/codemirror.js"></script><style>.fixture-cm-host{height:100%}</style>');
+fixture=fixture.replace(`    markdown.querySelector('.CodeMirror').CodeMirror = {\n      getValue: () => value,\n      on: (_, listener) => listeners.add(listener),\n      off: (_, listener) => listeners.delete(listener),\n    };`, `    const host=markdown.querySelector('.CodeMirror');host.className='fixture-cm-host';\n    const nativeCM=CodeMirror(host,{value,theme:'tistory-markdown',lineWrapping:true});\n    window.fixtureCM=nativeCM;`);
+fixture=fixture.replace(`    window.fakeGet = () => value;`,`    window.fakeGet = () => nativeCM.getValue();`);
+fixture=fixture.replace(`      value = next;\n      for (const listener of listeners) listener();`,`      nativeCM.setValue(next);`);
+fixture=fixture.replace('</body>', '<link rel="stylesheet" href="/dist/content.css"><script src="/dist/bridge.js"></script><script src="/dist/content.js"></script></body>');
+const routes={ '/vendor/codemirror.css':['node_modules/codemirror/lib/codemirror.css','text/css'], '/vendor/codemirror.js':['node_modules/codemirror/lib/codemirror.js','text/javascript'], '/dist/content.css':['dist/content.css','text/css'], '/dist/bridge.js':['dist/bridge.js','text/javascript'], '/dist/content.js':['dist/content.js','text/javascript'] };
+const server=http.createServer(async(req,res)=>{try{const path=new URL(req.url,'http://localhost').pathname;if(path==='/manage/newpost/'){res.setHeader('content-type','text/html; charset=utf-8');res.end(fixture);return;}if(path==='/'){res.setHeader('content-type','text/html');res.end('<!doctype html><html><head></head><body></body></html>');return;}if(path==='/fixture-tall.svg'){res.setHeader('content-type','image/svg+xml');res.end('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="1200"><rect width="300" height="1200" fill="#e3f1e8"/><text x="25" y="100" font-size="20">Scroll sync image</text></svg>');return;}const entry=routes[path];if(!entry){res.statusCode=404;res.end();return;}res.setHeader('content-type',entry[1]);res.end(await readFile(new URL(entry[0],root)));}catch(e){res.statusCode=500;res.end('fixture unavailable');}});
+server.listen(0,'127.0.0.1',()=>console.log('SCROLL_QA_URL=http://127.0.0.1:'+server.address().port+'/manage/newpost/'));

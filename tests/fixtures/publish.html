@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ko" class="tlp-active" style="--tlp-width: 50vw">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Native publishing layout regression fixture</title>
+  <style>
+    /* Native defaults, intentionally NOT the extension's publishing overrides.
+       In particular, keep the 944px modal minimum, 860px inner, floats,
+       first-two-row thumbnail reservation, clearfixes and fixed-width buttons. */
+    html, body { margin: 0; padding: 0; min-width: 944px; }
+    body { color: #333; background: #f7f7f7; font: 14px/1.5 Arial, sans-serif; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    fieldset { margin: 0; padding: 0; border: 0; }
+    dl, dt, dd, h2 { margin: 0; padding: 0; }
+    .screen_out { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #editorContainer { position: fixed; inset: 0 0 66px; min-width: 944px; background: #fff; }
+    .fixture-editor-scroll { height: 100%; overflow: auto; }
+    .fixture-editor-content { min-height: 2400px; padding: 36px; }
+    .content-aside { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; min-width: 944px; height: 66px; background: #fff; border-top: 1px solid #ddd; }
+    .content-aside .wrap_btn { position: absolute; top: 12px; right: 30px; }
+    .content-aside .btn { box-sizing: border-box; height: 40px; padding: 0 16px; border: 1px solid #ddd; border-radius: 4px; background: #fff; color: #333; }
+    .content-aside .btn-draft > div { display: flex; gap: 8px; }
+    .content-aside .btn-publish { background: #ef6922; border-color: #ef6922; color: #fff; }
+    .wrap_btn_edit, .status-text-bar { padding: 20px; }
+    /* A real independently scrollable preview stand-in, without an app/iframe/network. */
+    #tlp-panel { position: fixed; top: 0; right: 0; bottom: 0; width: var(--tlp-width, 50vw); z-index: 1000; display: flex; flex-direction: column; background: #f8fafb; }
+    #fixture-preview-scroll { min-height: 0; overflow: auto; }
+    .fixture-preview-content { min-height: 3200px; padding: 24px; overflow-wrap: anywhere; }
+
+    .ReactModal__Overlay { position: fixed; inset: 0; z-index: 1; background: rgb(0 0 0 / 30%); }
+    .editor_layer { position: fixed; left: 0; bottom: 0; z-index: 110; width: 100%; min-width: 944px; background: #fff; }
+    .inner_editor_layer { width: 860px; margin: 0 auto; padding: 35px 0 42px; }
+    .layer_head { width: 100%; min-height: 30px; }
+    .layer_head::after, .info_editor::after { display: table; clear: both; content: ''; }
+    .tit_layer { float: left; font-size: 20px; line-height: 30px; }
+    .publish_editor { position: relative; padding: 38px 0 0; }
+    .tit_publish { display: block; margin: 0 0 18px; font-size: 22px; line-height: 1.5; }
+    .info_editor { width: auto; margin: 0; padding: 14px 0; }
+    .publish_editor > .info_editor:nth-of-type(-n+2) { width: auto; margin-right: 232px; }
+    .info_editor > dt { float: left; width: 70px; padding-top: 7px; }
+    .info_editor > dd { float: left; width: calc(100% - 70px); }
+    .inp_item { display: inline-flex; align-items: center; gap: 3px; margin-right: 18px; line-height: 34px; }
+    .inp_item input { margin: 0; }
+    .select-menu { float: right; width: 180px; margin-left: 12px; }
+    .select-menu select { box-sizing: border-box; width: 100%; height: 34px; border: 1px solid #ddd; background: #fff; }
+    .tf_g { display: inline-block; width: 280px; vertical-align: middle; }
+    .tf_g input { box-sizing: border-box; width: 100%; height: 34px; padding: 5px 8px; border: 1px solid #ddd; }
+    #urlPublish { width: 280px; }
+    .publish_editor > .box_thumb { position: absolute; right: 0; top: 38px; width: 170px; height: 170px; }
+    .box_thumb > .inner_box { box-sizing: border-box; width: 170px; height: 170px; border: 1px dashed #bbb; background: #fafafa; }
+    .inner_box button { width: 100%; height: 100%; padding: 8px; border: 0; color: #666; background: transparent; overflow-wrap: anywhere; }
+    .layer_foot .wrap_btn { padding-top: 24px; text-align: right; }
+    .layer_foot .btn { box-sizing: border-box; display: inline-block; width: 88px; height: 40px; margin-left: 8px; padding: 0 8px; border: 1px solid #ddd; border-radius: 4px; background: #fff; color: #333; }
+    .layer_foot .btn_publish { width: 150px; color: #fff; border-color: #ef6922; background: #ef6922; }
+  </style>
+</head>
+<body>
+  <main id="editorContainer">
+    <div id="fixture-editor-scroll" class="fixture-editor-scroll">
+      <article class="fixture-editor-content">
+        <h1>원본 편집기</h1>
+        <p>발행 설정을 스크롤해도 이 편집기의 위치는 바뀌면 안 됩니다.</p>
+      </article>
+    </div>
+  </main>
+  <aside class="content-aside" aria-label="원본 편집기 하단 도구">
+    <div class="wrap_btn_edit">기본모드</div>
+    <div class="status-text-bar">저장 완료</div>
+    <div class="wrap_btn">
+      <button type="button" class="btn btn-draft"><div><span class="action">임시저장</span><span class="count">3</span></div></button>
+      <button type="button" id="publish-layer-btn" class="btn btn-publish">완료</button>
+    </div>
+  </aside>
+  <aside id="tlp-panel" aria-label="미리보기 패널">
+    <div id="fixture-preview-scroll" class="tlp-frame">
+      <article class="fixture-preview-content">
+        <h1>독립적인 미리보기</h1>
+        <p>실제 스크롤 가능한 미리보기 대역입니다. 외부 리소스나 앱은 사용하지 않습니다.</p>
+      </article>
+    </div>
+  </aside>
+  <div class="ReactModalPortal"></div>
+
+  <template id="publish-template">
+    <div class="ReactModal__Overlay ReactModal__Overlay--after-open">
+      <div role="dialog" aria-modal="true" aria-labelledby="publish-dialog-title" class="ReactModal__Content ReactModal__Content--after-open editor_layer" tabindex="-1">
+        <div class="inner_editor_layer inner_editor_layer1">
+          <form id="publish-form" method="post">
+            <fieldset>
+              <legend class="screen_out">발행 설정</legend>
+              <div class="layer_head"><h2 id="publish-dialog-title" class="tit_layer">발행 설정</h2></div>
+              <div class="layer_body">
+                <div class="publish_editor">
+                  <strong class="tit_publish">아주 긴 글 제목: 좁은 편집 영역에서도 공개 설정과 예약 발행 정보를 모두 확인하고 마지막 발행 버튼까지 안전하게 사용할 수 있어야 합니다. VeryLongUnbrokenPublishingTitleWithoutAnyWhitespace0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789</strong>
+                  <dl class="info_editor info_editor_type2">
+                    <dt>공개 설정</dt>
+                    <dd>
+                      <label class="inp_item"><input type="radio" name="visibility" value="public" checked><span>공개</span></label>
+                      <label class="inp_item"><input type="radio" name="visibility" value="protected"><span>보호</span></label>
+                      <label class="inp_item"><input type="radio" name="visibility" value="private"><span>비공개</span></label>
+                      <div class="select-menu"><select name="comments" aria-label="댓글 설정"><option value="allow">댓글 및 방명록 허용</option><option value="deny">댓글 비허용</option></select></div>
+                    </dd>
+                  </dl>
+                  <dl class="info_editor info_editor_type2">
+                    <dt>주제</dt>
+                    <dd><div class="select-menu"><select name="topic" aria-label="주제"><option value="none">주제를 선택해 주세요</option><option value="development">IT 및 소프트웨어 개발</option></select></div></dd>
+                  </dl>
+                  <dl class="info_editor info_editor_type2">
+                    <dt>발행일</dt>
+                    <dd>
+                      <label class="inp_item"><input type="radio" name="timing" value="now" checked><span>현재</span></label>
+                      <label class="inp_item"><input type="radio" name="timing" value="scheduled"><span>예약</span></label>
+                      <div class="tf_g"><input type="datetime-local" name="publishDate" value="2026-11-10T12:30" aria-label="예약 발행일"></div>
+                    </dd>
+                  </dl>
+                  <dl class="info_editor info_editor_type2">
+                    <dt>URL</dt>
+                    <dd><span>https://publish-fixture.invalid/</span><div class="tf_g"><input id="urlPublish" name="slug" type="text" aria-label="URL 경로" value="a-long-native-publishing-url-for-layout-regression-0123456789"></div></dd>
+                  </dl>
+                  <div class="box_thumb"><div class="inner_box"><button type="button">대표 이미지 추가</button></div></div>
+                </div>
+              </div>
+              <div class="layer_foot"><div class="wrap_btn"><button type="button" class="btn btn_cancel">취소</button><button type="submit" class="btn btn_publish">공개 발행</button></div></div>
+            </fieldset>
+          </form>
+        </div>
+      </div>
+    </div>
+  </template>
+  <script>
+    // Deliberately no extension runtime, authentication, requests or real publish.
+    // Native submit events are stubbed once per mounted form, not replaced by a
+    // counterfeit form.submit method. A submit only prevents default and counts.
+    window.fakePublishCount = 0;
+    window.fakeCancelCount = 0;
+    let extraRows = 0;
+    const portal = document.querySelector('.ReactModalPortal');
+    function closePublish() {
+      portal.replaceChildren();
+      window.fakeCancelCount += 1;
+    }
+    function openPublish() {
+      if (portal.firstElementChild) return;
+      portal.append(document.querySelector('#publish-template').content.cloneNode(true));
+      const form = portal.querySelector('form');
+      const publishEditor = portal.querySelector('.publish_editor');
+      const thumbnail = publishEditor.querySelector('.box_thumb');
+      for (let index = 0; index < extraRows; index += 1) {
+        const row = document.createElement('dl');
+        row.className = 'info_editor info_editor_type2';
+        row.dataset.fixtureExtra = String(index + 1);
+        const label = document.createElement('dt');
+        label.textContent = '추가 설정 ' + (index + 1);
+        const value = document.createElement('dd');
+        const field = document.createElement('div');
+        field.className = 'tf_g';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.name = 'extra-' + index;
+        input.setAttribute('aria-label', label.textContent);
+        input.value = '추가 발행 설정과 긴 내용을 확인하는 선택적 회귀 테스트 행 ' + (index + 1);
+        field.append(input);
+        value.append(field);
+        row.append(label, value);
+        publishEditor.insertBefore(row, thumbnail);
+      }
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        window.fakePublishCount += 1;
+      });
+      portal.querySelector('.btn_cancel').addEventListener('click', closePublish);
+    }
+    document.querySelector('#publish-layer-btn').addEventListener('click', openPublish);
+    window.fixturePublish = Object.freeze({
+      open: openPublish,
+      close: closePublish,
+      setExtraRows(count) {
+        if (!Number.isInteger(count) || count < 0 || count > 100) throw new RangeError('Expected 0 to 100 extra rows');
+        extraRows = count;
+      },
+    });
+  </script>
+</body>
+</html>

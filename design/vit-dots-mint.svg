@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">VIT dotted V, Velog mint</title>
+  <rect x="7" y="7" width="114" height="114" rx="25" fill="#20c997"/>
+  <g fill="#fff">
+    <circle cx="32" cy="42" r="9"/>
+    <circle cx="96" cy="42" r="9"/>
+    <circle cx="48" cy="65" r="9"/>
+    <circle cx="80" cy="65" r="9"/>
+    <circle cx="64" cy="88" r="9"/>
+  </g>
+</svg>
