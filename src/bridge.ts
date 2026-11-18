@@ -1,3 +1,4 @@
+import { installQuotePublicationAdapter } from './quote-publication';
 import { readEditorPosition, editorTopForPosition, parseScrollPosition, type ScrollEditor } from './scroll-sync';
 import { applyMarkdownCommand, type MarkdownCommand } from './markdown-commands';
 import { applyRichCommand, type RichCommand } from './rich-commands';
@@ -26,6 +27,14 @@ type CodeMirrorEditor = ImageDropEditor & Partial<ScrollEditor> & {
 };
 
 const channel = 'tistory-live-preview';
+let quotePublication: ReturnType<typeof installQuotePublicationAdapter> | null = null;
+function preservePublishedQuotes(): void {
+  if (!quotePublication) quotePublication = installQuotePublicationAdapter(window, () => {
+    if (!/^\/manage\/(?:newpost|post\/\d+)(?:\/|$)/.test(location.pathname)) return false;
+    return (document.getElementById('markdown-editor-container')?.getClientRects().length ?? 0) > 0;
+  });
+  else quotePublication.connectNativeEditor();
+}
 let editor: CodeMirrorEditor | null = null;
 let captured: { source: string; from: number; to: number } | null = null;
 let uploadingImages = 0;
@@ -190,6 +199,7 @@ window.addEventListener('message', (event: MessageEvent) => {
       window.postMessage({ channel, direction: 'from-page', type: 'editor-missing' }, location.origin);
       return;
     }
+    preservePublishedQuotes();
     editor.on('change', publishSource);
     editor.on('scroll', onEditorScroll);
     editor.refresh?.();
