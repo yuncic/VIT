@@ -29,6 +29,8 @@ let imageUploadCount = 0;
 let previewImages: Record<string, PreviewImage[]> = Object.create(null);
 const requestedImages = new Set<string>();
 let publishScrollState: {element: HTMLElement; attributes: Record<string, string | null>} | null = null;
+let inactiveCategory: HTMLElement | null = null;
+const inactiveToggleGap = 8;
 function restorePublishScrollRegion(): void {
   if (!publishScrollState) return;
   for (const [name, value] of Object.entries(publishScrollState.attributes)) {
@@ -53,6 +55,43 @@ function isVisible(element: Element | null): element is HTMLElement {
   return element instanceof HTMLElement &&
     element.getClientRects().length > 0 &&
     getComputedStyle(element).visibility !== 'hidden';
+}
+
+function resetInactiveTogglePosition(button: HTMLButtonElement | null = document.getElementById(buttonId) as HTMLButtonElement | null): void {
+  button?.style.removeProperty('top');
+  button?.style.removeProperty('left');
+  inactiveCategory?.classList.remove('tlp-toggle-category-shift');
+  inactiveCategory?.style.removeProperty('--tlp-toggle-category-offset');
+  inactiveCategory = null;
+}
+
+function positionInactiveToggle(button: HTMLButtonElement): void {
+  resetInactiveTogglePosition(button);
+  if (active) return;
+  const category = [...document.querySelectorAll<HTMLElement>('.btn-category')]
+    .find(isVisible);
+  if (!category) return;
+
+  // The category may be absolutely positioned, so a DOM insertion would not
+  // reserve room. Anchor the off-state control in document coordinates instead.
+  const categoryRect = category.getBoundingClientRect();
+  const occupiedTop = Math.min(
+    ...[category, ...category.querySelectorAll<HTMLElement>('*')]
+      .filter(isVisible)
+      .map((element) => element.getBoundingClientRect().top + window.scrollY),
+  );
+  const height = button.getBoundingClientRect().height || 36;
+  const desiredTop = occupiedTop - height - inactiveToggleGap;
+  const categoryOffset = Math.max(0, inactiveToggleGap - desiredTop);
+  if (categoryOffset) {
+    // `translate` composes with Tistory's transform and is removed on every
+    // mode/state change, avoiding mutation of the native layout permanently.
+    category.classList.add('tlp-toggle-category-shift');
+    category.style.setProperty('--tlp-toggle-category-offset', `${categoryOffset}px`);
+    inactiveCategory = category;
+  }
+  button.style.top = `${desiredTop + categoryOffset}px`;
+  button.style.left = `${categoryRect.left + window.scrollX}px`;
 }
 
 function editorContainer(mode: Mode): HTMLElement | null {
@@ -381,12 +420,16 @@ function ensureButton(): void {
       active = false;
       initialMode = null;
     }
+    resetInactiveTogglePosition(existing);
     existing?.remove();
     return;
   }
   const mode = readMode();
   const toolbar = mode && editorContainer(mode)?.querySelector<HTMLElement>('.mce-top-part');
-  if (!toolbar) return;
+  if (!toolbar) {
+    if (existing) positionInactiveToggle(existing);
+    return;
+  }
   if (!existing) {
     existing = document.createElement('button');
     existing.id = buttonId;
@@ -398,8 +441,14 @@ function ensureButton(): void {
     document.body.append(existing);
     updateButton();
   }
+  positionInactiveToggle(existing);
   ensureToolbar();
 }
+
+window.addEventListener('resize', ensureButton);
+window.addEventListener('scroll', ensureButton, true);
+// Category popups may be mounted or repositioned after their native click handler.
+document.addEventListener('click', () => window.requestAnimationFrame(ensureButton), true);
 
 window.addEventListener('message', (event: MessageEvent) => {
   if (event.source !== window || event.origin !== location.origin || !active) return;

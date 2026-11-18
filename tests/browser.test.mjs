@@ -53,21 +53,41 @@ test('기본 모드에서 분할 미리보기를 켜고 원문을 갱신한 뒤 
     const originalViewport = page.viewportSize();
     const checkOffToggle = async (width, height) => {
       await page.setViewportSize({ width, height });
+      await page.waitForFunction(() => {
+        const button = document.querySelector('#tlp-toggle').getBoundingClientRect();
+        const category = document.querySelector('.btn-category').getBoundingClientRect();
+        return Math.abs(button.left - category.left) < 1 && Math.abs(category.top - button.bottom - 8) < 1;
+      });
       const result = await toggle.evaluate((element) => ({
         toggle: element.getBoundingClientRect().toJSON(),
-        profile: document.querySelector('#fixture-profile').getBoundingClientRect().toJSON(),
+        category: document.querySelector('.btn-category').getBoundingClientRect().toJSON(),
+        categoryLayer: document.querySelector('#fixture-category-layer').getBoundingClientRect().toJSON(),
         position: getComputedStyle(element).position,
       }));
-      assert.equal(result.position, 'fixed');
-      assert.equal(result.toggle.top, 84);
-      assert.equal(result.toggle.right, width - 16);
-      assert.equal(result.profile.width, 36);
-      assert.equal(result.profile.height, 36);
+      assert.equal(result.position, 'absolute');
+      assert.equal(result.toggle.left, result.category.left);
+      assert.equal(result.toggle.bottom, result.category.top - 8);
+      assert.equal(intersects(result.toggle, result.category), false, 'off toggle must not overlap category');
+      assert.equal(intersects(result.toggle, result.categoryLayer), false, 'off toggle must not overlap category layer');
       assert.ok(result.toggle.left >= 0 && result.toggle.top >= 0);
       assert.ok(result.toggle.right <= width && result.toggle.bottom <= height);
-      assert.equal(intersects(result.toggle, result.profile), false, 'off toggle must not overlap profile');
     };
     for (const width of [640, 800, 1000, 1200, 1920]) await checkOffToggle(width, 800);
+    await page.locator('#fixture-category-toggle').click();
+    await page.waitForFunction(() => !document.querySelector('#fixture-category-layer').hidden);
+    await checkOffToggle(1920, 800);
+    const beforeScroll = await page.evaluate(() => ({
+      toggle: document.querySelector('#tlp-toggle').getBoundingClientRect().toJSON(),
+      category: document.querySelector('.btn-category').getBoundingClientRect().toJSON(),
+    }));
+    await page.evaluate(() => window.scrollTo(0, 120));
+    await page.waitForFunction(() => window.scrollY === 120);
+    const afterScroll = await page.evaluate(() => ({
+      toggle: document.querySelector('#tlp-toggle').getBoundingClientRect().toJSON(),
+      category: document.querySelector('.btn-category').getBoundingClientRect().toJSON(),
+    }));
+    assert.equal(afterScroll.toggle.top - afterScroll.category.top, beforeScroll.toggle.top - beforeScroll.category.top);
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.setViewportSize(originalViewport);
     const offColor = await toggle.locator('.tlp-toggle-track').evaluate((element) => getComputedStyle(element).backgroundColor);
     await toggle.click();

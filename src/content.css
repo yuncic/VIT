@@ -1,7 +1,9 @@
 #tlp-toggle {
-  position: fixed;
-  top: 84px;
-  right: 16px;
+  /* Inactive: document coordinates are supplied from the live category rect. */
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: auto;
   z-index: 1200;
   display: inline-flex;
   align-items: center;
@@ -74,8 +76,14 @@
   cursor: wait;
 }
 
-/* The switch is independent of Tistory's fixed toolbar/profile in every mode. */
+.btn-category.tlp-toggle-category-shift {
+  /* Compose with an existing Tistory transform instead of replacing it. */
+  translate: 0 var(--tlp-toggle-category-offset);
+}
+
+/* Active: retain the original fixed control above the split editor. */
 html.tlp-active #tlp-toggle {
+  position: fixed;
   top: 8px;
   left: 16px;
   right: auto;
