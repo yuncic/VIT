@@ -49,7 +49,7 @@ test('기본 모드에서 분할 미리보기를 켜고 원문을 갱신한 뒤 
     const toggle = page.getByRole('button', { name: 'VIT 켜기' });
     await toggle.waitFor({ timeout: 5000 });
     assert.equal(await toggle.locator('.tlp-toggle-brand').textContent(), 'VIT');
-    assert.equal(await toggle.locator('xpath=..').evaluate((element) => element.tagName), 'BODY');
+    assert.equal(await toggle.locator('xpath=..').evaluate((element) => element.id), 'tlp-toggle-row');
     const originalViewport = page.viewportSize();
     const checkOffToggle = async (width, height) => {
       await page.setViewportSize({ width, height });

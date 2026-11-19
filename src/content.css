@@ -1,10 +1,16 @@
+/* Reserve a row for normal-flow categories; do not add a second spacer for
+   Tistory layouts that explicitly position the category. Never intercept clicks
+   on the empty portion of the row. */
+#tlp-toggle-row {
+  position: relative;
+  height: 0;
+  flex: none;
+  pointer-events: none;
+}
+
 #tlp-toggle {
-  /* Inactive: document coordinates are supplied from the live category rect. */
   position: absolute;
-  top: 8px;
-  left: 8px;
-  right: auto;
-  z-index: 1200;
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
@@ -76,14 +82,10 @@
   cursor: wait;
 }
 
-.btn-category.tlp-toggle-category-shift {
-  /* Compose with an existing Tistory transform instead of replacing it. */
-  translate: 0 var(--tlp-toggle-category-offset);
-}
-
 /* Active: retain the original fixed control above the split editor. */
 html.tlp-active #tlp-toggle {
   position: fixed;
+  z-index: 1200;
   top: 8px;
   left: 16px;
   right: auto;

@@ -29,8 +29,7 @@ let imageUploadCount = 0;
 let previewImages: Record<string, PreviewImage[]> = Object.create(null);
 const requestedImages = new Set<string>();
 let publishScrollState: {element: HTMLElement; attributes: Record<string, string | null>} | null = null;
-let inactiveCategory: HTMLElement | null = null;
-const inactiveToggleGap = 8;
+let toggleRow: HTMLElement | null = null;
 function restorePublishScrollRegion(): void {
   if (!publishScrollState) return;
   for (const [name, value] of Object.entries(publishScrollState.attributes)) {
@@ -57,41 +56,34 @@ function isVisible(element: Element | null): element is HTMLElement {
     getComputedStyle(element).visibility !== 'hidden';
 }
 
-function resetInactiveTogglePosition(button: HTMLButtonElement | null = document.getElementById(buttonId) as HTMLButtonElement | null): void {
-  button?.style.removeProperty('top');
-  button?.style.removeProperty('left');
-  inactiveCategory?.classList.remove('tlp-toggle-category-shift');
-  inactiveCategory?.style.removeProperty('--tlp-toggle-category-offset');
-  inactiveCategory = null;
+function removeToggleRow(): void {
+  toggleRow?.remove();
+  toggleRow = null;
 }
 
-function positionInactiveToggle(button: HTMLButtonElement): void {
-  resetInactiveTogglePosition(button);
-  if (active) return;
-  const category = [...document.querySelectorAll<HTMLElement>('.btn-category')]
-    .find(isVisible);
-  if (!category) return;
-
-  // The category may be absolutely positioned, so a DOM insertion would not
-  // reserve room. Anchor the off-state control in document coordinates instead.
-  const categoryRect = category.getBoundingClientRect();
-  const occupiedTop = Math.min(
-    ...[category, ...category.querySelectorAll<HTMLElement>('*')]
-      .filter(isVisible)
-      .map((element) => element.getBoundingClientRect().top + window.scrollY),
-  );
-  const height = button.getBoundingClientRect().height || 36;
-  const desiredTop = occupiedTop - height - inactiveToggleGap;
-  const categoryOffset = Math.max(0, inactiveToggleGap - desiredTop);
-  if (categoryOffset) {
-    // `translate` composes with Tistory's transform and is removed on every
-    // mode/state change, avoiding mutation of the native layout permanently.
-    category.classList.add('tlp-toggle-category-shift');
-    category.style.setProperty('--tlp-toggle-category-offset', `${categoryOffset}px`);
-    inactiveCategory = category;
+function mountInactiveToggle(button: HTMLButtonElement, category: HTMLElement): void {
+  // Keep React's native category subtree untouched. The sibling row shares its
+  // scrolling/clipping ancestors, even when the editor, not the window, scrolls.
+  if (!toggleRow) {
+    toggleRow = document.createElement('div');
+    toggleRow.id = 'tlp-toggle-row';
   }
-  button.style.top = `${desiredTop + categoryOffset}px`;
-  button.style.left = `${categoryRect.left + window.scrollX}px`;
+  if (toggleRow.nextElementSibling !== category) category.before(toggleRow);
+  if (button.parentElement !== toggleRow) toggleRow.append(button);
+  const control = category.querySelector<HTMLElement>('.mce-btn, button');
+  const target = isVisible(control) ? control : category;
+  const editor = category.closest<HTMLElement>('#editorContainer')!;
+  const needed = button.offsetHeight + 8;
+  // Reuse the native space above the category (46px on the desktop editor).
+  // Only reserve missing space for an in-flow category, not for a floating one.
+  const naturalTop = target.getBoundingClientRect().top - editor.getBoundingClientRect().top
+    + editor.scrollTop - toggleRow.offsetHeight;
+  const reserve = getComputedStyle(category).position === 'absolute' ? 0 : Math.max(0, Math.ceil(needed - naturalTop));
+  toggleRow.style.height = reserve + 'px';
+  const row = toggleRow.getBoundingClientRect();
+  const anchor = target.getBoundingClientRect();
+  button.style.left = (anchor.left - row.left) + 'px';
+  button.style.top = (anchor.top - row.top - needed) + 'px';
 }
 
 function editorContainer(mode: Mode): HTMLElement | null {
@@ -420,16 +412,20 @@ function ensureButton(): void {
       active = false;
       initialMode = null;
     }
-    resetInactiveTogglePosition(existing);
+    removeToggleRow();
     existing?.remove();
     return;
   }
   const mode = readMode();
   const toolbar = mode && editorContainer(mode)?.querySelector<HTMLElement>('.mce-top-part');
-  if (!toolbar) {
-    if (existing) positionInactiveToggle(existing);
+  const category = !active && [...document.querySelectorAll<HTMLElement>('#editorContainer .btn-category')].find(isVisible);
+  if (!active && !category) {
+    // During a React remount, do not flash a fallback control over the header.
+    removeToggleRow();
+    existing?.remove();
     return;
   }
+  if (!toolbar && !existing) return;
   if (!existing) {
     existing = document.createElement('button');
     existing.id = buttonId;
@@ -437,18 +433,19 @@ function ensureButton(): void {
     existing.innerHTML = '<span class="tlp-toggle-brand">VIT</span><span class="tlp-toggle-track" aria-hidden="true"><span class="tlp-toggle-thumb"></span></span>';
     existing.addEventListener('click', () => void toggle());
   }
-  if (existing.parentElement !== document.body) {
-    document.body.append(existing);
-    updateButton();
+  if (category) {
+    mountInactiveToggle(existing, category);
+  } else {
+    if (existing.parentElement !== document.body) document.body.append(existing);
+    removeToggleRow();
+    existing.style.removeProperty('top');
+    existing.style.removeProperty('left');
   }
-  positionInactiveToggle(existing);
+  updateButton();
   ensureToolbar();
 }
 
 window.addEventListener('resize', ensureButton);
-window.addEventListener('scroll', ensureButton, true);
-// Category popups may be mounted or repositioned after their native click handler.
-document.addEventListener('click', () => window.requestAnimationFrame(ensureButton), true);
 
 window.addEventListener('message', (event: MessageEvent) => {
   if (event.source !== window || event.origin !== location.origin || !active) return;
