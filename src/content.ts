@@ -323,6 +323,8 @@ function mountPanel(): void {
     previewFrame.srcdoc =
       '<!doctype html><html lang="ko"><head><meta charset="utf-8">' +
       '<style>html{overscroll-behavior-y:contain;scrollbar-gutter:stable}body{margin:0;padding:44px 48px;color:#222;font:16px/1.7 sans-serif}' +
+      // Blank rows own the whole gap; do not also count the skin's paragraph margins.
+      '#tlp-content > :has(+ .vit-blank-lines){margin-bottom:0!important}#tlp-content > .vit-blank-lines + *{margin-top:0!important}#tlp-content > p.vit-blank-lines{display:block!important;margin:0!important;padding:0!important;border:0!important;min-height:0!important;max-height:none!important}' +
       '#tlp-content img{display:block;max-width:100%!important;height:auto!important;object-fit:contain;margin:1em 0}' +
       '.vit-image-caption{display:block;color:#667085;font:14px/1.6 sans-serif;text-align:center;margin:.25em 0 1em;overflow-wrap:anywhere}' +
       'pre{overflow:auto;padding:16px;background:#f6f8fa}' +

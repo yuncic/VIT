@@ -55,7 +55,7 @@ test('정렬 블록 안에서도 마크다운 제목·목록·인용문을 렌�
   assert.match(html, /<h2>가운데 제목<\/h2>/);
   assert.match(html, /<ul>/);
   assert.match(html, /<blockquote>/);
-  assert.match(html, /<\/div>\n<p>일반 본문<\/p>/);
+  assert.ok(html.endsWith('</div>\n<p class="vit-blank-lines" aria-hidden="true" style="height:1lh;margin:0;padding:0;border:0"></p>\n<p>일반 본문</p>\n'));
 });
 
 test('정렬 블록은 코드 펜스 안의 닫는 태그를 닫힘으로 취급하지 않는다', () => {

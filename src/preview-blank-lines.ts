@@ -1,19 +1,19 @@
 import type MarkdownIt from 'markdown-it';
 
-/** Markdown consumes blank separators. Render only the extra ones, without
+/** Markdown consumes blank separators. Render every authored blank row, without
  * feeding synthetic text into the block/inline parsers or changing source maps. */
 export function previewBlankLines(md: MarkdownIt): void {
   md.core.ruler.push('vit_blank_lines', state => {
-    if (!state.tokens.length || !/\n[\t ]*\n/.test(state.src)) return;
+    if (!state.tokens.length || !state.src.includes('\n')) return;
     const lines = state.src.split('\n'); // markdown-it already normalizes CRLF and CR.
     const blank = (line: number) => /^[\t ]*$/.test(lines[line]);
     const result: typeof state.tokens = [];
     function appendGap(start: number, end: number) {
-      if (end - start < 2) return; // One blank line is the ordinary block separator.
+      if (end <= start) return;
       for (let line = start; line < end; ++line) if (!blank(line)) return; // e.g. hidden references
-      const gap = new state.Token('vit_blank_lines', 'div', 0);
+      const gap = new state.Token('vit_blank_lines', 'p', 0);
       gap.block = true;
-      gap.map = [start + 1, end];
+      gap.map = [start, end];
       result.push(gap);
     }
     // Keep containers intact. In particular, never put a spacer between <li>s,
@@ -32,11 +32,14 @@ export function previewBlankLines(md: MarkdownIt): void {
       }
       result.push(token);
     }
-    appendGap(end, lines.length);
+    // For an unclosed fence the final newline belongs to literal code, not a layout row.
+    const openFenceAtEOF = state.tokens.some(t => t.type === 'fence' && t.map &&
+      t.map[1] === lines.length - 1 && t.map[1] - t.map[0] === 1 + (t.content.match(/\n/g) ?? []).length);
+    if (!openFenceAtEOF) appendGap(end, lines.length);
     state.tokens = result;
   });
   md.renderer.rules.vit_blank_lines = (tokens, index) => {
     const [first, afterLast] = tokens[index].map!;
-    return `<div class="vit-blank-lines" aria-hidden="true" style="height:${afterLast - first}lh;margin:0;padding:0;border:0"></div>\n`;
+    return `<p class="vit-blank-lines" aria-hidden="true" style="height:${afterLast - first}lh;margin:0;padding:0;border:0"></p>\n`;
   };
 }
