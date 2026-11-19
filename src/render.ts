@@ -4,6 +4,7 @@ import taskLists from 'markdown-it-task-lists';
 import hljs from 'highlight.js/lib/common';
 import { richFormatting } from './rich-markdown';
 import { imagePreview, type ImagePreviewEnvironment } from './image-preview';
+import { previewBlankLines } from './preview-blank-lines';
 
 function escapeHtml(text: string): string {
   const entities: Record<string, string> = {
@@ -33,6 +34,7 @@ const markdown = new MarkdownIt({
 markdown.use(taskLists, { enabled: false, label: false });
 markdown.use(richFormatting);
 markdown.use(imagePreview);
+markdown.use(previewBlankLines);
 
 // shortcut: 티스토리의 내부 파서를 호출하지 않아 일부 문법의 발행 결과와 다를 수 있다.
 export function renderMarkdown(source: string, environment: ImagePreviewEnvironment = {}): string {
