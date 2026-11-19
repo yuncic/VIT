@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "VIT - Velog in Tistory",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "티스토리 글쓰기 화면에 Velog 방식의 마크다운 분할 미리보기를 추가합니다.",
   "content_scripts": [
     {
