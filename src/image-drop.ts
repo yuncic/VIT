@@ -1,5 +1,5 @@
 import type { ImagePasteEditor, Position } from './image-paste';
-import { hasFilePayload, immediateImageFiles, readDroppedImageFiles, type ImageTransfer } from './image-transfer';
+import { hasFilePayload, readDroppedImageFiles, type ImageTransfer } from './image-transfer';
 export interface ImageDropEditor extends ImagePasteEditor {
   coordsChar(point: {left: number; top: number}, mode: 'window'): Position;
   setSelection(from: Position, to: Position): void;
@@ -42,11 +42,8 @@ export function createImageDropController(options: Options) {
         cm.setSelection(point, point);
         cm.focus();
         mark = cm.setBookmark(point, {insertLeft: false});
-        let files = immediateImageFiles(event.dataTransfer);
-        if (!files.length) {
-          finishRead = options.beginRead();
-          files = await readDroppedImageFiles(event.dataTransfer);
-        }
+        finishRead = options.beginRead();
+        const files = await readDroppedImageFiles(event.dataTransfer);
         if (!files.length) { error('이미지 파일을 읽지 못했습니다. 다른 파일은 티스토리 기본모드에서 첨부해 주세요.'); return; }
         const position = mark.find();
         if (options.getEditor() !== cm || !position) { error('이미지를 놓은 편집 위치가 바뀌어 삽입을 취소했습니다.'); return; }
