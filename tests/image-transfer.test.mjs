@@ -265,6 +265,50 @@ test('zero-byte promised FileList falls back to materialized file handle', async
   const images = await readDroppedImageFiles(data,100);
   assert.equal(images.length,1);assert.equal(await images[0].text(),'ready-image');
 });
+
+test('zero-byte item files capture native paths synchronously without a FileList', async () => {
+  for (const files of [undefined, []]) {
+    const pending = deferred();
+    const empty = new File([], 'capture.png', { type: 'image/png' });
+    const ready = make('capture.png');
+    const calls = [];
+    const items = [{ kind: 'file', getAsFile: () => empty,
+      getAsFileSystemHandle() { calls.push('handle'); return pending.promise; },
+      webkitGetAsEntry() { calls.push('entry'); return { isFile: true, file() { calls.push('entry.file'); } }; },
+    }];
+    const result = readDroppedImageFiles({ files, items }, 100);
+    const captured = [...calls];
+    // The drop data store can disappear before the native file materializes.
+    items.length = 0;
+    pending.resolve({ kind: 'file', getFile: async () => ready });
+    const images = await result;
+    assert.deepEqual(captured, ['handle', 'entry', 'entry.file']);
+    assert.deepEqual(images, [ready]);
+  }
+});
+
+test('zero-byte item uses its entry when the native file handle rejects', async () => {
+  const empty = new File([], 'capture.png', { type: 'image/png' });
+  const ready = make('capture.png');
+  const images = await readDroppedImageFiles({ items: [{ kind: 'file', getAsFile: () => empty,
+    getAsFileSystemHandle: () => Promise.reject(new Error('handle unavailable')),
+    webkitGetAsEntry: () => ({ isFile: true, file: ok => ok(ready) }),
+  }] }, 100);
+  assert.deepEqual(images, [ready]);
+});
+
+test('an unresolved zero-byte item keeps ready images at the read deadline', async () => {
+  const ready = make('ready.png');
+  const empty = new File([], 'capture.png', { type: 'image/png' });
+  let captured = false;
+  const images = await readDroppedImageFiles({ items: [fileItem(ready), {
+    kind: 'file', getAsFile: () => empty,
+    getAsFileSystemHandle() { captured = true; return never(); },
+  }] }, 20);
+  assert.equal(captured, true);
+  assert.deepEqual(images, [ready]);
+});
+
 test('usable file entry wins immediately over a never-resolving handle', async () => {
   const ready = new File(['ready-image'], 'capture.png', {type:'image/png'});
   const data = {types:['Files'],items:[{kind:'file',getAsFile:()=>null,getAsFileSystemHandle:()=>new Promise(()=>{}),webkitGetAsEntry:()=>({isFile:true,file:ok=>ok(ready)})}]};

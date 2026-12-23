@@ -117,7 +117,8 @@ export async function readDroppedImageFiles(data: ImageTransfer, timeoutMs = 10_
   if (!supplied.length) {
     for (const item of items) {
       const file = safely(() => item.getAsFile?.());
-      sources.push(file ? { file } : nativeFile(item));
+      // A zero-byte File can be a native promise placeholder, not a readable image.
+      sources.push(file && file.size > 0 ? { file } : nativeFile(item));
     }
   } else if (supplied.length < items.length || supplied.some(file => file.size <= 0)) {
     // A partial FileList can coexist with native promises. Deduplicate only fallbacks.

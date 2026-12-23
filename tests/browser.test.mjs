@@ -296,3 +296,68 @@ test('기본 모드에서 분할 미리보기를 켜고 원문을 갱신한 뒤 
     await rm(profile, { recursive: true, force: true });
   }
 });
+
+test('미리보기를 다시 켜면 이전 스킨 응답과 실패가 새 화면을 바꾸지 않는다', async () => {
+  const browser = await chromium.launch({ executablePath: chrome, headless: true });
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(5_000);
+    const [fixture, bridge, content] = await Promise.all([
+      readFile(new URL('./fixtures/editor.html', import.meta.url), 'utf8'),
+      readFile(resolve('dist/bridge.js'), 'utf8'),
+      readFile(resolve('dist/content.js'), 'utf8'),
+    ]);
+    await page.route('**/*', route => route.request().url() === 'https://draft.tistory.com/manage/newpost/'
+      ? route.fulfill({ contentType: 'text/html', body: fixture }) : route.abort());
+    await page.goto('https://draft.tistory.com/manage/newpost/');
+    await page.addStyleTag({ path: resolve('dist/content.css') });
+    // Load the production bundles into the fixture so fetch can deliberately
+    // ignore abort, modeling work already queued before the preview closes.
+    await page.evaluate(() => {
+      window.skinRequests = [];
+      window.fetch = (url, options) => new Promise((resolve, reject) => {
+        window.skinRequests.push({ options, reject, resolve(css) {
+          resolve({ ok: true, url: String(url), text: async () => '<style>' + css + '</style>' });
+        } });
+      });
+    });
+    await page.addScriptTag({ content: bridge });
+    await page.addScriptTag({ content });
+    const enable = page.getByRole('button', { name: 'VIT 켜기', exact: true });
+    const disable = page.getByRole('button', { name: 'VIT 끄기', exact: true });
+    const status = page.locator('.tlp-status');
+    await enable.click();
+    await page.waitForFunction(() => window.skinRequests.length === 1);
+    await disable.click();
+    assert.equal(await page.evaluate(() => window.skinRequests[0].options.signal.aborted), true);
+    await enable.click();
+    await page.waitForFunction(() => window.skinRequests.length === 2);
+    await page.evaluate(() => {
+      window.skinRequests[1].resolve('body { --vit-skin: second; }');
+    });
+    await status.getByText('블로그 스킨 CSS 적용', { exact: true }).waitFor();
+    await page.evaluate(() => window.skinRequests[0].resolve('body { --vit-skin: stale; }'));
+    const skinValue = () => page.frameLocator('#tlp-panel iframe').locator('body')
+      .evaluate(body => getComputedStyle(body).getPropertyValue('--vit-skin').trim());
+    assert.equal(await skinValue(), 'second');
+    await disable.click();
+    await enable.click();
+    await page.waitForFunction(() => window.skinRequests.length === 3);
+    await page.evaluate(() => window.skinRequests[2].reject(new Error('fixture network failure')));
+    await status.getByText('스킨 CSS를 불러오지 못해 기본 스타일로 표시 중', { exact: true }).waitFor();
+    await disable.click();
+    await enable.click();
+    await page.waitForFunction(() => window.skinRequests.length === 4);
+    await disable.click();
+    await enable.click();
+    await page.waitForFunction(() => window.skinRequests.length === 5);
+    await page.evaluate(() => {
+      window.skinRequests[3].reject(new Error('late old failure'));
+      window.skinRequests[4].resolve('body { --vit-skin: latest; }');
+    });
+    await status.getByText('블로그 스킨 CSS 적용', { exact: true }).waitFor();
+    assert.equal(await skinValue(), 'latest');
+  } finally {
+    await browser.close();
+  }
+});
