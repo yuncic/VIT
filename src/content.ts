@@ -2,6 +2,7 @@ import { renderMarkdownWithSourceLines } from './render';
 import { createPreviewScrollSync, parseScrollPosition } from './scroll-sync';
 import type { PreviewImage } from './image-preview';
 import { mountMarkdownToolbar, type ToolbarCommand } from './toolbar';
+import { loadPreviewSkinStyles } from './preview-skin';
 
 const channel = 'tistory-live-preview';
 const buttonId = 'tlp-toggle';
@@ -19,6 +20,7 @@ let updateTimer: number | undefined;
 let titleInput: HTMLTextAreaElement | null = null;
 let panel: HTMLElement | null = null;
 let previewFrame: HTMLIFrameElement | null = null;
+let stopSkinStyles: (() => void) | null = null;
 let markdownToolbar: ReturnType<typeof mountMarkdownToolbar> | null = null;
 let toolbarHost: HTMLElement | null = null;
 let editorReady = false;
@@ -212,37 +214,6 @@ function schedulePreview(): void {
   updateTimer = window.setTimeout(renderPreview, 80);
 }
 
-// shortcut: 공개 홈의 CSS를 재사용하므로 스킨의 글 본문 구조가 다르면 표시가 달라질 수 있다.
-async function loadSkinStyles(): Promise<void> {
-  const status = panel?.querySelector<HTMLElement>('.tlp-status');
-  try {
-    const response = await fetch(location.origin + '/', { credentials: 'omit' });
-    if (!response.ok) throw new Error('스킨 응답 오류');
-    const skin = new DOMParser().parseFromString(await response.text(), 'text/html');
-    const doc = previewFrame?.contentDocument;
-    if (!active || !doc) return;
-
-    for (const link of skin.querySelectorAll<HTMLLinkElement>('link[rel~="stylesheet"]')) {
-      const href = link.getAttribute('href');
-      if (!href) continue;
-      const url = new URL(href, response.url);
-      if (url.protocol !== 'https:') continue;
-      const copy = doc.createElement('link');
-      copy.rel = 'stylesheet';
-      copy.href = url.href;
-      doc.head.append(copy);
-    }
-    for (const style of skin.querySelectorAll<HTMLStyleElement>('style')) {
-      const copy = doc.createElement('style');
-      copy.textContent = style.textContent;
-      doc.head.append(copy);
-    }
-    if (status) status.textContent = '블로그 스킨 CSS 적용';
-  } catch {
-    if (status) status.textContent = '스킨 CSS를 불러오지 못해 기본 스타일로 표시 중';
-  }
-}
-
 function applyPreviewRatio(ratio: number): void {
   previewRatio = Math.max(0.2, Math.min(0.8, Number.isFinite(ratio) ? ratio : 0.5));
   // Store a viewport-relative ratio, never the current pixel width. Both panes
@@ -317,8 +288,10 @@ function mountPanel(): void {
   resizer?.addEventListener('dblclick', () => applyPreviewRatio(0.5));
 
   if (previewFrame) {
-    previewFrame.addEventListener('load', () => {
-      if (previewFrame) scrollSync = createPreviewScrollSync(previewFrame, {
+    const frame = previewFrame;
+    frame.addEventListener('load', () => {
+      if (previewFrame !== frame) return;
+      scrollSync = createPreviewScrollSync(frame, {
         requestEditorPosition: () => sendToPage('request-editor-scroll'),
         scrollEditor: (position) => window.postMessage({ channel, direction: 'to-page', type: 'scroll-editor', position }, location.origin),
       });
@@ -326,7 +299,9 @@ function mountPanel(): void {
       previewFrame?.contentDocument?.addEventListener('click', (event) => {
         if ((event.target as Element).closest('a')) event.preventDefault();
       });
-      void loadSkinStyles();
+      if (frame.contentDocument) stopSkinStyles = loadPreviewSkinStyles(
+        frame.contentDocument, element.querySelector('.tlp-status'), location.origin + '/',
+      );
     }, { once: true });
     previewFrame.srcdoc =
       '<!doctype html><html lang="ko"><head><meta charset="utf-8">' +
@@ -355,6 +330,8 @@ function mountPanel(): void {
 }
 
 function unmountPanel(): void {
+  stopSkinStyles?.();
+  stopSkinStyles = null;
   scrollSync?.destroy();
   scrollSync = null;
   sourceVersion = 0;
