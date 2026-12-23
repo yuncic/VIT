@@ -82,3 +82,54 @@ test('stopping the editor while reading a mixed drop cancels the whole insertion
   assert.deepEqual(h.read, ['start', 'end']);
   assert.equal(h.marker.cleared, true);
 });
+
+test('mixed zero-byte item drop uploads each resolved image once at the tracked position', async () => {
+  const h = setup();
+  const ready = file('ready.png'), promised = file('promised.png');
+  const empty = new File([], 'promised.png', { type: 'image/png' });
+  let resolve, captured = false;
+  const pending = new Promise(done => { resolve = done; });
+  const items = [
+    { kind: 'file', getAsFile: () => ready },
+    { kind: 'file', getAsFile: () => empty,
+      getAsFileSystemHandle() { captured = true; return pending; },
+      webkitGetAsEntry: () => ({ isFile: true, file: ok => ok(promised) }),
+    },
+  ];
+  const result = h.c.drop(h.e({ types: ['Files'], files: [], items }));
+  const capturedInEvent = captured;
+  const enqueuedInEvent = h.enqueued.length;
+  items.length = 0;
+  h.marker.p = { line: 0, ch: 12 };
+  resolve({ kind: 'file', getFile: async () => promised });
+  await result;
+  assert.equal(capturedInEvent, true);
+  assert.equal(enqueuedInEvent, 0);
+  assert.equal(h.enqueued.length, 1);
+  assert.deepEqual(h.enqueued[0].files, [ready, promised]);
+  assert.deepEqual(h.enqueued[0].range, { from: { line: 0, ch: 12 }, to: { line: 0, ch: 12 } });
+  assert.deepEqual(h.read, ['start', 'end']);
+  assert.equal(h.marker.cleared, true);
+  assert.deepEqual(h.errors, []);
+});
+
+test('stopping while a zero-byte item resolves cancels insertion and clears its bookmark', async () => {
+  const h = setup();
+  const empty = new File([], 'promised.png', { type: 'image/png' });
+  let resolve, captured = false;
+  const pending = new Promise(done => { resolve = done; });
+  const result = h.c.drop(h.e({ items: [
+    { kind: 'file', getAsFile: () => file('ready.png') },
+    { kind: 'file', getAsFile: () => empty,
+      getAsFileSystemHandle() { captured = true; return pending; },
+    },
+  ] }));
+  h.stop();
+  resolve({ kind: 'file', getFile: async () => file('promised.png') });
+  await result;
+  assert.equal(captured, true);
+  assert.equal(h.enqueued.length, 0);
+  assert.equal(h.errors.length, 1);
+  assert.deepEqual(h.read, ['start', 'end']);
+  assert.equal(h.marker.cleared, true);
+});
