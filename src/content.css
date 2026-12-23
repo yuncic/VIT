@@ -128,12 +128,16 @@ html.tlp-active .markdown-editor {
 }
 
 html.tlp-active .markdown-editor > .btn-category {
-  position: absolute;
-  top: 44px;
-  right: var(--tlp-gutter);
+  /* Stay inside the editor below the fixed VIT switch, including on scroll. */
+  position: sticky;
+  top: 0;
+  left: auto;
+  right: auto;
   z-index: 2;
+  flex: none;
   width: auto;
-  margin: 0;
+  margin: 0 var(--tlp-gutter);
+  background: #fff;
 }
 
 html.tlp-active .markdown-editor > .post-title {
@@ -703,7 +707,6 @@ html.tlp-active .editor_layer:has(.publish_editor) .layer_body:focus-visible { o
 html.tlp-active #editorContainer { box-sizing: border-box; padding-top: 48px; }
 html.tlp-active .markdown-editor { overflow-x: hidden !important; overflow-y: auto !important; overscroll-behavior: contain; scrollbar-gutter: stable; }
 html.tlp-active .markdown-editor > .post-title { margin-top: 38px !important; }
-html.tlp-active .markdown-editor > .btn-category { top: 0; }
 html.tlp-active #markdown-editor-container { min-height: min(320px, 65vh); }
 html.tlp-active #markdown-editor-container .mce-edit-area { min-height: 140px; }
 /* At the first/last source line, allow scrolling to the surrounding editor so
